@@ -1,0 +1,106 @@
+name: astronn_market_infrastructure_dev
+
+services:
+  postgres:
+    image: postgres:18.4
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=200", "-c", "wal_level=logical"]
+    environment:
+      POSTGRES_USER: ${DB_USER:-astronn_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-astronn_secure_pass_2026}
+      POSTGRES_DB: ${DB_NAME:-astronn_market}
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 768M
+    ports:
+      - "${DB_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks:
+      - market_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  valkey:
+    image: valkey/valkey:9
+    restart: unless-stopped
+    command: valkey-server --requirepass ${VALKEY_PASSWORD} --maxmemory 256mb --maxmemory-policy allkeys-lru
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5' # Valkey 9 has async multithreading, I might test it?
+          memory: 512M
+    ports:
+      - "${VALKEY_PORT}:6379"
+    volumes:
+      - valkey_data:/data
+    networks:
+      - market_network
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "$${VALKEY_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  redpanda:
+    image: redpandadata/redpanda:v26.2.1
+    restart: unless-stopped
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --overprovisioned
+      - --node-id=0
+      - --kafka-addr=PLAINTEXT://0.0.0.0:29092,OUTSIDE://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:29092,OUTSIDE://localhost:9092
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 768M
+    ports:
+      - "${REDPANDA_BROKER_PORT}:9092"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    networks:
+      - market_network
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  redpanda-console:
+    image: redpandadata/console:v3.9.0
+    restart: unless-stopped
+    entrypoint: /bin/sh
+    command: -c "echo \"$$CONSOLE_CONFIG_FILE\" > /tmp/config.yml; /app/console"
+    environment:
+      CONFIG_FILEPATH: /tmp/config.yml
+      CONSOLE_CONFIG_FILE: |
+        kafka:
+          brokers: ["redpanda:29092"]
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    ports:
+      - "${REDPANDA_CONSOLE_PORT}:8080"
+    networks:
+      - market_network
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  valkey_data:
+  redpanda_data:
+
+networks:
+  market_network:
