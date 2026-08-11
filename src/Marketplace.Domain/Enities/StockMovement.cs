@@ -2,7 +2,7 @@
 {
     public class StockMovement
     {
-        public Guid Id { get; init; }
+        public Guid Id { get; init; } = Guid.CreateVersion7();
         public Guid ProductId { get; init; }
         public int Quantity { get; init; }
         public MovementType Type { get; init; }
