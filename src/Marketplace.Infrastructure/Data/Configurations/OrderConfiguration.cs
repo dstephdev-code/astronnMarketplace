@@ -17,10 +17,24 @@ namespace Marketplace.Infrastructure.Data.Configurations
             builder.HasIndex(o => o.CustomerId);
             builder.HasIndex(o => o.Status);
 
+            builder.HasOne<Customer>()
+                .WithMany()
+                .HasForeignKey(o => o.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasMany(o => o.Items)
                 .WithOne(i => i.Order)
                 .HasForeignKey(i => i.OrderId)
                 .OnDelete(DeleteBehavior.Cascade);
+        }
+    }
+
+    public partial class WarehouseConfiguration : IEntityTypeConfiguration<Warehouse>
+    {
+        public void Configure(EntityTypeBuilder<Warehouse> builder)
+        {
+            builder.ToTable("Warehouses");
+            builder.HasKey(w => w.Id);
         }
     }
 }
