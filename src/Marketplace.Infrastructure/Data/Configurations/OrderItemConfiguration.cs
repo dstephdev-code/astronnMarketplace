@@ -4,26 +4,37 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Marketplace.Infrastructure.Data.Configurations
 {
-    public partial class OrderItemConfiguration : IEntityTypeConfiguration<OrderItem>
+    public sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderItem>
     {
         public void Configure(EntityTypeBuilder<OrderItem> builder)
         {
-            builder.ToTable("OrderItems");
+            builder.ToTable("order_items");
             builder.HasKey(oi => oi.Id);
 
-            builder.HasOne(oi => oi.Order)
-                .WithMany(o => o.Items)
-                .HasForeignKey(oi => oi.OrderId)
-                .OnDelete(DeleteBehavior.Cascade);
+            builder.Property(oi => oi.Id)
+                .ValueGeneratedNever();
+
+            builder.Property(oi => oi.OrderId)
+                .IsRequired();
+
+            builder.Property(oi => oi.ProductId)
+                .IsRequired();
+
+            builder.Property(oi => oi.ProductName)
+                .IsRequired()
+                .HasMaxLength(256);
 
             builder.Property(oi => oi.UnitPrice)
+                .IsRequired()
                 .HasPrecision(18, 2);
 
-            builder.HasIndex(oi => new { oi.OrderId, oi.ProductId })
-                .HasDatabaseName("IX_OrderItems_Order_Product");
+            builder.Property(oi => oi.Quantity)
+                .IsRequired();
 
-            builder.HasIndex(oi => oi.ProductId)
-                .HasDatabaseName("IX_OrderItems_ProductId");
+            builder.HasOne<Product>()
+                .WithMany()
+                .HasForeignKey(oi => oi.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

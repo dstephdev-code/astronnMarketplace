@@ -1,16 +1,12 @@
-﻿namespace Marketplace.Domain.Enities
+﻿namespace Marketplace.Infrastructure.Messaging.Outbox
 {
     public class OutboxMessage
     {
         public Guid Id { get; init; } = Guid.CreateVersion7();
-        public MessageType Type { get; private set; }
-        public string Payload { get; private set; } = string.Empty;
+        public string Type { get; init; } = string.Empty;
+        public string Payload { get; init; } = string.Empty;
         public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
         public DateTimeOffset? ProcessedAt { get; private set; }
-    }
-
-    public enum MessageType{
-        OrderCreated = 1,
-        StockUpdated = 2
+        public string? Error { get; private set; }
     }
 }
